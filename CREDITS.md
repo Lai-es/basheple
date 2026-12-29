@@ -4,11 +4,10 @@ This project includes code copied or adapted from other open-source projects.
 Where a license is noted below, that code remains under its original license —
 check it before reusing this project's code elsewhere.
 
-Each entry follows the same shape: **Source** (a permalink to the exact commit,
-not a branch), **License**, and **Status** (`Copied verbatim`, `Adapted`, or
-`Based on`, i.e. rewritten but inspired by).
-
 ---
+
+## `basheple-banner.svg`
+- Banner was generated with [patorjk.com's Text to ASCII Art Generator](https://patorjk.com/software/taag/).
 
 ## `install.sh`
 
