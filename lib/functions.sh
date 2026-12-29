@@ -498,16 +498,15 @@ print_step_time() {
     printf "[Step %d]" "$STEP_COUNT"
 }
 
+# ========================== Aliases ================================
 # Check package availability before selecting optional-command aliases.
 search_installed_packages
 
-# ========================== Aliases ================================
 if [[ ${EZA_AVAILABLE:-false} == true ]]; then
     alias ls='eza -l --no-quotes --group-directories-first --icons --sort ext --git'
 else
     alias ls='ls -lhX --group-directories-first --color=auto'
 fi
-
 cdl() {
     cd "$@"
     ls
@@ -526,6 +525,7 @@ alias fc='ls | lc' #file count
 alias c='clear'
 alias mv='mv -vi' #verbose move, prompt to overwrite
 alias cp='cp -vi' #verbose copy, prompt to overwrite
+alias gls='git status' #mixture of git+ls
 
 # ============================ Shell prompt =========================
 PROMPT_DIRTRIM=2
