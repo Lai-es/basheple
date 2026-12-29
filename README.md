@@ -112,17 +112,17 @@ Alias   | Usage
 `pwd`           | Prints the path of the current directory.
 `..`    | Changes to the parent directory and lists its contents.
 `...`   | Changes two levels up and lists the contents.
-`sl`    | Runs `ls`.
+`sl`    | for `ls` typos ;).
 `clear` | Clears the terminal; when `figlet` and `lolcat` are available, also prints "Clear!" with styling. 
 `cl`    | Clears the terminal, adds a blank line, and lists the current directory.
 `lsa`   | Lists all files, including hidden files except `.` and `..`.
 `lc`    | Counts lines from files or standard input.    
-`fc`	| Counts files in the current directory
+`fc`	  | Counts files in the current directory
 `c`     | Clears the terminal.
 `mv`    | Runs `mv` in verbose mode and prompts before overwriting.    
 `cp`    | Runs `cp` in verbose mode and prompts before overwriting.    
-`cdl`   | Changes to the specified directory and lists its contents.                                                                         
-    
+`cdl`   | Changes to the specified directory and lists its contents.                                                  
+`gls`   | Runs `git status`
 
 ## Testing
 

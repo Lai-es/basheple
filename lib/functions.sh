@@ -1,3 +1,6 @@
+# basheple Bash startup styling, helper functions, and lazy Conda/Mamba hooks.
+# Copyright (c) 2026 Elias Riedling, MIT License
+
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
 
@@ -15,6 +18,17 @@ BASHEPLE_REPO="${BASHEPLE_REPO:-Lai-es/basheple}"
 BASHEPLE_INSTALL_DIR="${BASHEPLE_INSTALL_DIR:-$HOME/.local/share/basheple}"
 BASHEPLE_STARTUP_COUNT_FILE="$BASHEPLE_INSTALL_DIR/startup-count"
 
+#######################################
+# Check whether a source option appears in the supplied arguments.
+# Globals:
+#   None
+# Arguments:
+#   Option to find, followed by the arguments to inspect.
+# Outputs:
+#   None
+# Returns:
+#   0 if the option is present; 1 otherwise.
+#######################################
 has_source_option() {
     local option argument
 
@@ -26,6 +40,19 @@ has_source_option() {
     return 1
 }
 
+#######################################
+# Set availability flags for the optional commands used by basheple.
+# Globals:
+#   Sets LOLCAT_AVAILABLE, FIGLET_AVAILABLE, BOXES_AVAILABLE,
+#   FORTUNE_AVAILABLE, COWSAY_AVAILABLE, EZA_AVAILABLE, TPUT_AVAILABLE,
+#   and ZOXIDE_AVAILABLE.
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   0 after checking all commands.
+#######################################
 search_installed_packages() {
     local package command_name variable_name
 
@@ -41,7 +68,17 @@ search_installed_packages() {
     done
 }
 
-# find available and not available packages, then offer to install missing ones
+#######################################
+# Offer to install optional commands that are not available.
+# Globals:
+#   Availability flags and the installed command-not-found helper state.
+# Arguments:
+#   Source options; -q and --quiet skip the check.
+# Outputs:
+#   Status banners and prompts go to stdout; command errors go to stderr.
+# Returns:
+#   0 if skipped, declined, or completed; 1 if installation fails.
+#######################################
 install_missing_packages() {
     local package variable_name missing_packages="" package_list answer command_not_found_missing=false
 
@@ -111,6 +148,17 @@ install_missing_packages() {
     fi
 }
 
+#######################################
+# Install one package using the selected package manager.
+# Globals:
+#   None
+# Arguments:
+#   Package manager name, then package name.
+# Outputs:
+#   Prints the package being installed; package manager output is forwarded.
+# Returns:
+#   Status from the package manager command.
+#######################################
 install_package() {
     local package_manager=$1 package=$2
 
@@ -123,6 +171,17 @@ install_package() {
     esac
 }
 
+#######################################
+# Update the startup counter and run the periodic package check.
+# Globals:
+#   BASHEPLE_INSTALL_DIR, BASHEPLE_STARTUP_COUNT_FILE.
+# Arguments:
+#   Source options; -q and --quiet skip the counter and package check.
+# Outputs:
+#   None unless the periodic check prompts or reports an error.
+# Returns:
+#   0 when skipped or not due; otherwise the package check status.
+#######################################
 startup_package_check() {
     local startup_count
 
@@ -141,6 +200,17 @@ startup_package_check() {
 }
 
 # ====================== Banners ==========================================
+#######################################
+# Print a success banner using boxes when available.
+# Globals:
+#   BOXES_AVAILABLE, GREEN, RESET_COLOR, BASHEPLE_INSTALL_DIR.
+# Arguments:
+#   Message text.
+# Outputs:
+#   Writes the banner to stdout.
+# Returns:
+#   Status of the selected banner pipeline.
+#######################################
 success_banner() {
     if [[ ${BOXES_AVAILABLE:-false} == true ]]; then
         printf '%s\n' "$*" | center_box | boxes_design -d success
@@ -155,6 +225,17 @@ success_banner() {
     fi
 }
 
+#######################################
+# Print a warning banner using boxes when available.
+# Globals:
+#   BOXES_AVAILABLE, RED, RESET_COLOR, BASHEPLE_INSTALL_DIR.
+# Arguments:
+#   Message text.
+# Outputs:
+#   Writes the banner to stdout.
+# Returns:
+#   Status of the selected banner pipeline.
+#######################################
 warning_banner() {
     if [[ ${BOXES_AVAILABLE:-false} == true ]]; then
         printf '%s\n' "$*" | center_box | boxes_design -d warning
@@ -169,10 +250,32 @@ warning_banner() {
     fi
 }
 
+#######################################
+# Print a failure banner using the warning style.
+# Globals:
+#   Globals used by warning_banner.
+# Arguments:
+#   Message text.
+# Outputs:
+#   Writes the banner to stdout.
+# Returns:
+#   Status returned by warning_banner.
+#######################################
 fail_banner() {
     warning_banner "$@"
 }
 
+#######################################
+# Print a neutral log banner using boxes when available.
+# Globals:
+#   BOXES_AVAILABLE, BASHEPLE_INSTALL_DIR.
+# Arguments:
+#   Message text.
+# Outputs:
+#   Writes the banner to stdout.
+# Returns:
+#   Status of the selected banner pipeline.
+#######################################
 log_banner() {
     if [[ ${BOXES_AVAILABLE:-false} == true ]]; then
         printf '%s\n' "$*" | center_box | boxes_design -d info
@@ -186,6 +289,17 @@ log_banner() {
 }
 
 # -------------------- banner helpers ------------------------------
+#######################################
+# Center each input line within the current terminal width.
+# Globals:
+#   BW, COLS (set by the helper calls).
+# Arguments:
+#   None; reads lines from stdin.
+# Outputs:
+#   Writes centered lines to stdout.
+# Returns:
+#   Status of the final center_text call.
+#######################################
 center_box() {
   local data="$(</dev/stdin)"  # Read from standard input
   # Banner Width
@@ -198,18 +312,62 @@ center_box() {
   done <<< "${data}"
 }
 
+#######################################
+# Render a border the same width as the supplied banner text.
+# Globals:
+#   None
+# Arguments:
+#   Banner text.
+# Outputs:
+#   Writes the border to stdout.
+# Returns:
+#   Status of the sed pipeline.
+#######################################
 banner_border() {
     banner_mid "$*" | sed 's/./*/g'
 }
 
+#######################################
+# Render one centered-banner content line.
+# Globals:
+#   None
+# Arguments:
+#   Banner text.
+# Outputs:
+#   Writes the formatted line to stdout.
+# Returns:
+#   Status of echo.
+#######################################
 banner_mid() {
     echo "* $* *"
 }
 
+#######################################
+# Invoke boxes with basheple's bundled design file.
+# Globals:
+#   BASHEPLE_INSTALL_DIR.
+# Arguments:
+#   Arguments forwarded to boxes.
+# Outputs:
+#   Writes the rendered box to stdout.
+# Returns:
+#   Status of boxes.
+#######################################
 boxes_design() {
     boxes -a hcvcjc -f "$BASHEPLE_INSTALL_DIR/success-box" "$@"
 }
 
+#######################################
+# Center one text string relative to the terminal column count.
+# Globals:
+#   COLS.
+# Arguments:
+#   Text string.
+# Outputs:
+#   Writes the centered string to stdout.
+# Returns:
+#   Status of printf.
+#######################################
 center_text() {
     COLS=$(tput cols)  # use the current width of the terminal.
     printf "%*s\n" "$(((${#1}+${COLS})/2))" "$1"
@@ -222,6 +380,17 @@ STEP_START=$SCRIPT_START
 STEP_COUNT=0
 PREVIOUS_STEP_DURATION=""
 
+#######################################
+# Format a duration in seconds as hours, minutes, and seconds.
+# Globals:
+#   None
+# Arguments:
+#   Duration in seconds.
+# Outputs:
+#   Writes the formatted duration to stdout.
+# Returns:
+#   Status of printf.
+#######################################
 print_duration() {
     local delta=$1 h m s
     h=$(( delta / 3600 ))
@@ -233,16 +402,49 @@ print_duration() {
     fi
 }
 
+#######################################
+# Print the elapsed time since the supplied epoch timestamp.
+# Globals:
+#   None
+# Arguments:
+#   Start time as epoch seconds.
+# Outputs:
+#   Writes the formatted duration to stdout.
+# Returns:
+#   Status of print_duration.
+#######################################
 print_elapsed_time() {
     local start_time=$1
     print_duration "$(( $(date +%s) - start_time ))"
 }
 
+#######################################
+# Reset the script timer and mark it as explicitly started.
+# Globals:
+#   Sets SCRIPT_START and SCRIPT_STARTED.
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   Status of the final assignment.
+#######################################
 script_start() {
     SCRIPT_START=$(date +%s)
     SCRIPT_STARTED=true
 }
 
+#######################################
+# Start a step timer and record the previous step's duration.
+# Globals:
+#   Reads and sets STEP_COUNT, STEP_START, PREVIOUS_STEP_DURATION.
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   Status of the final assignment.
+#######################################
 step_start() {
     local now
     now=$(date +%s)
@@ -253,7 +455,18 @@ step_start() {
     STEP_COUNT=$(( STEP_COUNT + 1 ))
 }
 
-print_script_time() { #wrapper for time since script start
+#######################################
+# Print elapsed script time using a log banner or a missing-start warning.
+# Globals:
+#   SCRIPTNAME, SCRIPT_START, SCRIPT_STARTED.
+# Arguments:
+#   None
+# Outputs:
+#   Writes a banner to stdout.
+# Returns:
+#   Status of the selected banner function.
+#######################################
+print_script_time() {
     local script_time
     script_time="$(printf 'Script %s took %s' "$SCRIPTNAME" "$(print_elapsed_time "$SCRIPT_START")")"
 
@@ -264,7 +477,18 @@ print_script_time() { #wrapper for time since script start
     fi
 }
 
-print_step_time() { #wrapper for time since last step
+#######################################
+# Print the current step and the previous step's duration when available.
+# Globals:
+#   STEP_COUNT, PREVIOUS_STEP_DURATION.
+# Arguments:
+#   None
+# Outputs:
+#   Writes step information to stdout.
+# Returns:
+#   0 after printing step information.
+#######################################
+print_step_time() {
     if (( STEP_COUNT <= 1 )); then
         printf "[Step 1]\n"
         return
@@ -274,13 +498,20 @@ print_step_time() { #wrapper for time since last step
     printf "[Step %d]" "$STEP_COUNT"
 }
 
+# Check package availability before selecting optional-command aliases.
+search_installed_packages
+
 # ========================== Aliases ================================
 if [[ ${EZA_AVAILABLE:-false} == true ]]; then
     alias ls='eza -l --no-quotes --group-directories-first --icons --sort ext --git'
 else
     alias ls='ls -lhX --group-directories-first --color=auto'
 fi
-cdl() { cd "$@"; ls; } #ls immediatly after changing directory
+
+cdl() {
+    cd "$@"
+    ls
+}
 alias pwd='echo $PWD'
 alias ..='cdl ..'
 alias ...='cdl ../..'
@@ -306,6 +537,17 @@ shopt -s histappend # append history entries..
 export PROMPT_COMMAND="history -a; history -c; history -r; $PROMPT_COMMAND" # After each command, save and reload history
 
 # ============================ Colored Cow-fortune ===================
+#######################################
+# Display a random fortune in a randomly selected, colorized cow.
+# Globals:
+#   None
+# Arguments:
+#   None
+# Outputs:
+#   Writes the fortune and cow to stdout.
+# Returns:
+#   0 on success; 1 if the generated cow output has no valid body.
+#######################################
 fortune_cow_colored() {
     local cow output bottom=-1 colored line left right
     local -a lines colored_lines
@@ -346,6 +588,17 @@ fortune_cow_colored() {
   done
 }
 
+#######################################
+# Locate a Conda installation supported by the lazy shell wrappers.
+# Globals:
+#   BASHEPLE_CONDA_PREFIX, BASHEPLE_INSTALL_DIR, CONDA_EXE, HOME.
+# Arguments:
+#   None
+# Outputs:
+#   Writes the selected prefix to stdout.
+# Returns:
+#   0 if a prefix is found; 1 otherwise.
+#######################################
 find_conda_prefix() {
     local candidate
 
@@ -381,12 +634,35 @@ find_conda_prefix() {
     return 1
 }
 
+#######################################
+# Load the Conda shell hook once on the first Conda command.
+# Globals:
+#   BASHEPLE_CONDA_PREFIX; sets __BASHEPLE_CONDA_LOADED.
+# Arguments:
+#   None
+# Outputs:
+#   The sourced Conda hook may write output.
+# Returns:
+#   0 if loaded or already loaded; 1 if sourcing fails.
+#######################################
 load_conda_hook() {
     [[ ${__BASHEPLE_CONDA_LOADED:-false} == true ]] && return 0
     source "$BASHEPLE_CONDA_PREFIX/etc/profile.d/conda.sh" || return 1
     __BASHEPLE_CONDA_LOADED=true
 }
 
+#######################################
+# Load the Mamba shell hook once on the first Mamba command.
+# Globals:
+#   BASHEPLE_CONDA_PREFIX, MAMBA_EXE, MAMBA_ROOT_PREFIX;
+#   sets __BASHEPLE_MAMBA_LOADED.
+# Arguments:
+#   None
+# Outputs:
+#   Errors locating Mamba go to stderr; hook output is evaluated.
+# Returns:
+#   0 if loaded or already loaded; 127 if Mamba is missing; 1 on hook failure.
+#######################################
 load_mamba_hook() {
     [[ ${__BASHEPLE_MAMBA_LOADED:-false} == true ]] && return 0
     load_conda_hook || return 1
@@ -404,6 +680,17 @@ load_mamba_hook() {
     __BASHEPLE_MAMBA_LOADED=true
 }
 
+#######################################
+# Define lazy Conda and Mamba wrappers when neither hook is loaded.
+# Globals:
+#   Sets BASHEPLE_CONDA_PREFIX and defines conda and mamba functions.
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   0 whether or not a Conda installation is detected.
+#######################################
 setup_lazy_conda_loading() {
     local prefix
 
@@ -414,11 +701,33 @@ setup_lazy_conda_loading() {
     prefix="$(find_conda_prefix)" || return 0
     BASHEPLE_CONDA_PREFIX=$prefix
 
+    #######################################
+    # Load Conda on first use, then forward arguments to its shell function.
+    # Globals:
+    #   Uses BASHEPLE_CONDA_PREFIX and Conda hook state.
+    # Arguments:
+    #   Arguments forwarded to conda.
+    # Outputs:
+    #   Conda command output.
+    # Returns:
+    #   Status of the Conda command or hook initialization.
+    #######################################
     conda() {
         load_conda_hook || return
         conda "$@"
     }
 
+    #######################################
+    # Load Mamba on first use, then forward arguments to its shell function.
+    # Globals:
+    #   Uses BASHEPLE_CONDA_PREFIX, MAMBA_EXE, and Mamba hook state.
+    # Arguments:
+    #   Arguments forwarded to mamba.
+    # Outputs:
+    #   Mamba command output.
+    # Returns:
+    #   Status of the Mamba command or hook initialization.
+    #######################################
     mamba() {
         load_mamba_hook || return
         mamba "$@"
@@ -430,14 +739,13 @@ setup_lazy_conda_loading() {
 set -h
 
 setup_lazy_conda_loading
-search_installed_packages
 startup_package_check "$@"
 
 if ! has_source_option '--no-cow' "$@" &&
     [[ ${FORTUNE_AVAILABLE:-false} == true && ${COWSAY_AVAILABLE:-false} == true ]]; then
     if [[ ${LOLCAT_AVAILABLE:-false} == true ]]; then
         fortune_cow_colored
-    else 
+    else
         fortune -nsa | cowsay -f "$(cowsay -l | sort -R | head -1)" -n
     fi
 fi

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# install.sh — installer/uninstaller for Lai-es/basheple
+# Install and uninstall basheple and manage its Bash startup configuration.
+# Copyright (c) 2026 Elias Riedling, MIT License
 #
 # Install:   curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/main/install.sh | bash
 # Uninstall: curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/install.sh | bash -s -- uninstall
@@ -27,11 +28,33 @@ MAMBA_MARKER_END="# <<< mamba initialize <<<"
 CONDA_BACKUP="$INSTALL_DIR/conda-init.bashrc"
 MAMBA_BACKUP="$INSTALL_DIR/mamba-init.bashrc"
 
+#######################################
+# Print an error message and terminate the installer.
+# Globals:
+#   None
+# Arguments:
+#   Error message.
+# Outputs:
+#   Writes the message to stderr.
+# Returns:
+#   Does not return; exits with status 1.
+#######################################
 err() {
   echo "Error: $*" >&2
   exit 1
 }
 
+#######################################
+# Resolve the latest published basheple release tag.
+# Globals:
+#   REPO
+# Arguments:
+#   None
+# Outputs:
+#   Writes the release tag to stdout.
+# Returns:
+#   0 on success; calls err if the release cannot be resolved.
+#######################################
 get_latest_version() {
     local url final_url version
     url="https://github.com/${REPO}/releases/latest"
@@ -47,6 +70,17 @@ get_latest_version() {
     echo "$version"
 }
 
+#######################################
+# Remove one marker-delimited block from the user's Bash configuration.
+# Globals:
+#   BASHRC
+# Arguments:
+#   Start marker, then end marker.
+# Outputs:
+#   None
+# Returns:
+#   Status of the sed command when a block is found; otherwise 0.
+#######################################
 remove_block_range() {
   local start=$1 end=$2
   if grep -qF "$start" "$BASHRC" 2>/dev/null; then
@@ -55,11 +89,34 @@ remove_block_range() {
   fi
 }
 
+#######################################
+# Remove current and legacy basheple source blocks from .bashrc.
+# Globals:
+#   MARKER_START, MARKER_END
+#   LEGACY_MARKER_START, LEGACY_MARKER_END
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   Status of the last block-removal operation.
+#######################################
 remove_block() {
   remove_block_range "$MARKER_START" "$MARKER_END"
   remove_block_range "$LEGACY_MARKER_START" "$LEGACY_MARKER_END"
 }
 
+#######################################
+# Move a previous install into the new path while keeping old sources usable.
+# Globals:
+#   LEGACY_INSTALL_DIR, INSTALL_DIR
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   0 if migration is unnecessary or succeeds; err exits on a path collision.
+#######################################
 migrate_legacy_install_dir() {
   if [[ -L "$LEGACY_INSTALL_DIR" && "$(readlink "$LEGACY_INSTALL_DIR")" == "$INSTALL_DIR" ]]; then
     return 0
@@ -71,6 +128,17 @@ migrate_legacy_install_dir() {
   fi
 }
 
+#######################################
+# Save and remove a Conda or Mamba initialization block.
+# Globals:
+#   BASHRC
+# Arguments:
+#   Start marker, end marker, backup path, and optional save flag.
+# Outputs:
+#   None
+# Returns:
+#   0 on success; err exits if the markers are malformed or editing fails.
+#######################################
 manage_init_block() {
   local start=$1 end=$2 backup=$3 save_block=${4:-true}
   local tmp backup_tmp=""
@@ -118,6 +186,17 @@ manage_init_block() {
   mv "$tmp" "$BASHRC"
 }
 
+#######################################
+# Restore a saved Conda or Mamba block before the basheple source block.
+# Globals:
+#   BASHRC, MARKER_START
+# Arguments:
+#   Start marker, end marker, and backup path.
+# Outputs:
+#   None
+# Returns:
+#   0 on success; err exits if restoring the block fails.
+#######################################
 restore_init_block() {
   local start=$1 end=$2 backup=$3 tmp
 
@@ -142,6 +221,17 @@ restore_init_block() {
   mv "$tmp" "$BASHRC"
 }
 
+#######################################
+# Record the Conda prefix referenced by saved initialization blocks.
+# Globals:
+#   MAMBA_BACKUP, CONDA_BACKUP, INSTALL_DIR
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   0 whether or not a usable prefix is found.
+#######################################
 save_conda_prefix() {
   local executable prefix
 
@@ -163,6 +253,18 @@ save_conda_prefix() {
   fi
 }
 
+#######################################
+# Download basheple and install its managed .bashrc source block.
+# Globals:
+#   REPO, INSTALL_DIR, FUNCS_FILE, BOX_FILE, BASHRC
+#   BACKUP_MSG, marker constants, and Conda/Mamba backup paths.
+# Arguments:
+#   None
+# Outputs:
+#   Prints installation status; download and shell commands may emit errors.
+# Returns:
+#   0 on success; exits on a failed download or configuration update.
+#######################################
 do_install() {
   local version repo_raw funcs_url box_url
   version="$(get_latest_version)"
@@ -208,6 +310,17 @@ do_install() {
   echo "Installed $version. Source $BASHRC for changes to take effect"
 }
 
+#######################################
+# Restore saved initialization blocks and remove basheple's installed files.
+# Globals:
+#   BASHRC, BACKUP_MSG, marker constants, backup paths, INSTALL_DIR
+# Arguments:
+#   None
+# Outputs:
+#   Prints uninstall status.
+# Returns:
+#   0 on success; exits if restoring or removing files fails.
+#######################################
 do_uninstall() {
   echo "$BACKUP_MSG"
   cp "$BASHRC" "$BASHRC.bak.$(date +%s)"

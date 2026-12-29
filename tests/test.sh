@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+#
+# Test the basheple installer and Bash library in an isolated temporary home.
+# Copyright (c) 2026 Elias Riedling, MIT License
 
 set -u
 
@@ -8,20 +11,64 @@ LIBRARY="$ROOT_DIR/lib/functions.sh"
 PASS_COUNT=0
 FAIL_COUNT=0
 
+#######################################
+# Record and print a successful assertion.
+# Globals:
+#   PASS_COUNT (increments).
+# Arguments:
+#   Assertion description.
+# Outputs:
+#   Writes a PASS line to stdout.
+# Returns:
+#   Status of printf.
+#######################################
 pass() {
     PASS_COUNT=$((PASS_COUNT + 1))
     printf 'PASS: %s\n' "$1"
 }
 
+#######################################
+# Record and print a failed assertion.
+# Globals:
+#   FAIL_COUNT (increments).
+# Arguments:
+#   Failure description.
+# Outputs:
+#   Writes a FAIL line to stderr.
+# Returns:
+#   Status of printf.
+#######################################
 fail() {
     FAIL_COUNT=$((FAIL_COUNT + 1))
     printf 'FAIL: %s\n' "$1" >&2
 }
 
+#######################################
+# Print a test-suite section heading.
+# Globals:
+#   None
+# Arguments:
+#   Section name.
+# Outputs:
+#   Writes the heading to stdout.
+# Returns:
+#   Status of printf.
+#######################################
 section() {
     printf '\n== %s ==\n' "$1"
 }
 
+#######################################
+# Assert that the specified path is a regular file.
+# Globals:
+#   Updates PASS_COUNT or FAIL_COUNT through pass or fail.
+# Arguments:
+#   Description, then file path.
+# Outputs:
+#   Writes the assertion result.
+# Returns:
+#   Status of pass or fail.
+#######################################
 assert_file() {
     local description=$1 path=$2
     if [[ -f "$path" ]]; then
@@ -31,6 +78,17 @@ assert_file() {
     fi
 }
 
+#######################################
+# Assert that a file contains a literal string.
+# Globals:
+#   Updates PASS_COUNT or FAIL_COUNT through pass or fail.
+# Arguments:
+#   Description, expected literal, then file path.
+# Outputs:
+#   Writes the assertion result.
+# Returns:
+#   Status of pass or fail.
+#######################################
 assert_contains() {
     local description=$1 expected=$2 file=$3
     if grep -Fq "$expected" "$file"; then
@@ -40,6 +98,17 @@ assert_contains() {
     fi
 }
 
+#######################################
+# Assert that two strings are equal.
+# Globals:
+#   Updates PASS_COUNT or FAIL_COUNT through pass or fail.
+# Arguments:
+#   Description, expected string, then actual string.
+# Outputs:
+#   Writes the assertion result.
+# Returns:
+#   Status of pass or fail.
+#######################################
 assert_equal() {
     local description=$1 expected=$2 actual=$3
     if [[ "$expected" == "$actual" ]]; then
@@ -56,26 +125,65 @@ MOCK_LOG="$TMP_DIR/mock.log"
 mkdir -p "$MOCK_BIN" "$MOCK_HOME"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
+#######################################
+# Create a command mock that logs calls and optionally prints canned output.
+# Globals:
+#   MOCK_BIN, MOCK_LOG.
+# Arguments:
+#   Command name and optional output text.
+# Outputs:
+#   None
+# Returns:
+#   Status of chmod.
+#######################################
 make_mock_command() {
     local name=$1 output=${2-}
     cat > "$MOCK_BIN/$name" <<EOF
 #!/usr/bin/env bash
+# Mock $name for the basheple test suite.
+# Copyright (c) 2026 Elias Riedling
+# SPDX-License-Identifier: MIT
 printf '%s %s\\n' '$name' "\$*" >> "$MOCK_LOG"
 ${output:+printf '%s\\n' '$output'}
 EOF
     chmod +x "$MOCK_BIN/$name"
 }
 
+#######################################
+# Create a command mock that logs calls and passes stdin to stdout.
+# Globals:
+#   MOCK_BIN, MOCK_LOG.
+# Arguments:
+#   Command name.
+# Outputs:
+#   None
+# Returns:
+#   Status of chmod.
+#######################################
 make_passthrough_command() {
     local name=$1
     cat > "$MOCK_BIN/$name" <<EOF
 #!/usr/bin/env bash
+# Mock $name as a logging stdin-to-stdout passthrough.
+# Copyright (c) 2026 Elias Riedling
+# SPDX-License-Identifier: MIT
 printf '%s %s\\n' '$name' "\$*" >> "$MOCK_LOG"
 cat
 EOF
     chmod +x "$MOCK_BIN/$name"
 }
 
+#######################################
+# Run Bash interactively without reading the user's startup files.
+# Globals:
+#   None
+# Arguments:
+#   Arguments forwarded to Bash.
+# Outputs:
+#   Forwards child stdout and suppresses child stderr.
+# Returns:
+#   Status of the child Bash process.
+#######################################
 run_interactive_bash() {
     bash --noprofile --rcfile /dev/null -i "$@" 2>/dev/null
 }
@@ -83,6 +191,9 @@ run_interactive_bash() {
 # The installer mock returns a release tag and copies the local release files.
 cat > "$MOCK_BIN/curl" <<EOF
 #!/usr/bin/env bash
+# Mock curl responses used by installer tests.
+# Copyright (c) 2026 Elias Riedling
+# SPDX-License-Identifier: MIT
 set -u
 printf 'curl %s\\n' "\$*" >> "$MOCK_LOG"
 if [[ "\$*" == *"releases/latest"* ]]; then
@@ -118,6 +229,9 @@ make_mock_command sudo
 make_mock_command wget
 cat > "$MOCK_BIN/tput" <<EOF
 #!/usr/bin/env bash
+# Mock tput's terminal-width query for deterministic banner tests.
+# Copyright (c) 2026 Elias Riedling
+# SPDX-License-Identifier: MIT
 printf 'tput %s\\n' "\$*" >> "$MOCK_LOG"
 printf '80'
 EOF
@@ -239,13 +353,37 @@ MOCK_CONDA_PREFIX="$MOCK_HOME/miniforge3"
 mkdir -p "$MOCK_CONDA_PREFIX/etc/profile.d" "$MOCK_CONDA_PREFIX/bin"
 printf '%s\n' "$MOCK_CONDA_PREFIX" > "$MOCK_HOME/.local/share/basheple/conda-prefix"
 cat > "$MOCK_CONDA_PREFIX/etc/profile.d/conda.sh" <<EOF
+# Mock Conda shell hook for lazy-loading tests.
+# Copyright (c) 2026 Elias Riedling
+# SPDX-License-Identifier: MIT
 printf 'conda-source\\n' >> "\$BASHEPLE_MOCK_LOG"
+# Mock the Conda shell function for lazy-loading assertions.
+# Globals:
+#   None
+# Arguments:
+#   Simulated Conda command and its arguments.
+# Outputs:
+#   Writes the call to stdout.
+# Returns:
+#   Status of printf.
 conda() { printf 'conda:%s\\n' "\$*"; }
 EOF
 cat > "$MOCK_CONDA_PREFIX/bin/mamba" <<'EOF'
 #!/usr/bin/env bash
+# Mock Mamba hook command for lazy-loading tests.
+# Copyright (c) 2026 Elias Riedling
+# SPDX-License-Identifier: MIT
 printf 'mamba-hook\n' >> "$BASHEPLE_MOCK_LOG"
 cat <<'HOOK'
+# Mock the Mamba shell function returned by its hook.
+# Globals:
+#   None
+# Arguments:
+#   Simulated Mamba command and its arguments.
+# Outputs:
+#   Writes the call to stdout.
+# Returns:
+#   Status of printf.
 mamba() { printf 'mamba:%s\n' "$*"; }
 HOOK
 EOF
@@ -286,9 +424,27 @@ HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     COWSAY_AVAILABLE=false
     EZA_AVAILABLE=false
     ZOXIDE_AVAILABLE=false
+    # Treat lolcat, boxes, and tput as available in this test case.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Command options; the command name is in $2.
+    # Outputs:
+    #   None
+    # Returns:
+    #   0 for an available command; 1 otherwise.
     command() {
         [[ "$2" == lolcat || "$2" == boxes || "$2" == tput ]]
     }
+    # Capture the missing-package banner for the assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     log_banner() { printf "banner:%s\\n" "$*"; }
     install_missing_packages
 ' bash "$LIBRARY" <<< n > "$MISSING_OUTPUT"
@@ -311,9 +467,27 @@ HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     COWSAY_AVAILABLE=false
     EZA_AVAILABLE=false
     ZOXIDE_AVAILABLE=false
+    # Treat wget as installed while withholding all package managers.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Command options; the command name is in $2.
+    # Outputs:
+    #   None
+    # Returns:
+    #   0 for an available command; 1 otherwise.
     command() {
         [[ "$2" == lolcat || "$2" == boxes || "$2" == tput || "$2" == wget ]]
     }
+    # Capture the missing-package banner for the assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     log_banner() { printf "banner:%s\\n" "$*"; }
     install_missing_packages
 ' bash "$LIBRARY" <<< y > /dev/null
@@ -327,9 +501,27 @@ HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     COWSAY_AVAILABLE=false
     EZA_AVAILABLE=false
     ZOXIDE_AVAILABLE=false
+    # Pretend apt-get is available so package installation can be asserted.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Command options; the command name is in $2.
+    # Outputs:
+    #   None
+    # Returns:
+    #   0 for an available command; 1 otherwise.
     command() {
         [[ "$2" == lolcat || "$2" == boxes || "$2" == tput || "$2" == wget || "$2" == apt-get ]]
     }
+    # Capture success-banner output for the assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     success_banner() { printf "success:%s\\n" "$*"; }
     install_missing_packages
 ' bash "$LIBRARY" <<< y > "$INSTALL_OUTPUT"
@@ -344,10 +536,37 @@ HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     COWSAY_AVAILABLE=false
     EZA_AVAILABLE=false
     ZOXIDE_AVAILABLE=false
+    # Pretend wget exists but no package manager is available.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Command options; the command name is in $2.
+    # Outputs:
+    #   None
+    # Returns:
+    #   0 for an available command; 1 otherwise.
     command() {
         [[ "$2" == lolcat || "$2" == boxes || "$2" == tput || "$2" == wget ]]
     }
+    # Capture the missing-package banner for the assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     log_banner() { printf "banner:%s\n" "$*"; }
+    # Capture success-banner output for the assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     success_banner() { printf "success:%s\n" "$*"; }
     install_missing_packages
 ' bash "$LIBRARY" <<< y > "$NO_MANAGER_OUTPUT" 2>&1
@@ -357,7 +576,25 @@ assert_contains 'helper-only installation shows a distinct success banner' 'succ
 QUIET_OUTPUT="$TMP_DIR/quiet-package-check.out"
 HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     source "$1" --quiet
+    # Simulate unavailable commands to confirm --quiet bypasses checks.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Any command arguments.
+    # Outputs:
+    #   None
+    # Returns:
+    #   1 to report every command unavailable.
     command() { return 1; }
+    # Capture unexpected package-check banners.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     log_banner() { printf "banner:%s\\n" "$*"; }
 ' bash "$LIBRARY" > "$QUIET_OUTPUT"
 if [[ ! -s "$QUIET_OUTPUT" ]]; then
@@ -368,7 +605,25 @@ fi
 
 HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     source "$1" >/dev/null 2>&1
+    # Simulate unavailable commands to confirm a quiet explicit check is skipped.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Any command arguments.
+    # Outputs:
+    #   None
+    # Returns:
+    #   1 to report every command unavailable.
     command() { return 1; }
+    # Capture unexpected package-check banners.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     log_banner() { printf "banner:%s\\n" "$*"; }
     install_missing_packages --quiet
 ' bash "$LIBRARY" > "$QUIET_OUTPUT"
@@ -395,7 +650,25 @@ section 'Banner helpers and boxes path'
 BOX_OUTPUT="$TMP_DIR/boxes.out"
 HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     source "$1" >/dev/null 2>&1
+    # Mock center_box by tagging its standard input.
+    # Globals:
+    #   None
+    # Arguments:
+    #   None; reads the banner text from stdin.
+    # Outputs:
+    #   Writes tagged input to stdout.
+    # Returns:
+    #   Status of printf.
     center_box() { printf "centered=%s\\n" "$(cat)"; }
+    # Mock boxes output with the selected design and centered input.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Decoration options and the design name.
+    # Outputs:
+    #   Writes the simulated rendered box to stdout.
+    # Returns:
+    #   Status of printf.
     boxes_design() { printf "style=%s input=%s\\n" "$2" "$(cat)"; }
     BOXES_AVAILABLE=true
     success_banner success-message
@@ -430,7 +703,25 @@ assert_contains 'later step reports previous duration' '[Step 1 took 1m 5s' "$TI
 SCRIPT_TIMER_OUTPUT="$TMP_DIR/script-timer.out"
 HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     source "$1" >/dev/null 2>&1
+    # Capture warning-banner output for the timer assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Warning text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     warning_banner() { printf "warning:%s\\n" "$*"; }
+    # Capture log-banner output for the timer assertion.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Banner text.
+    # Outputs:
+    #   Writes a mock banner to stdout.
+    # Returns:
+    #   Status of printf.
     log_banner() { printf "log:%s\\n" "$*"; }
     print_script_time
     script_start
@@ -472,15 +763,20 @@ HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     alias .. ... ls sl clear cl lsa
 ' bash "$LIBRARY" > "$ALIAS_OUTPUT"
 assert_contains 'navigation aliases are defined' "alias ..='cdl ..'" "$ALIAS_OUTPUT"
-assert_contains 'ls alias falls back before dependency detection runs' "alias ls='ls -lhX --group-directories-first --color=auto'" "$ALIAS_OUTPUT"
-if ! grep -q '^alias clear=' "$ALIAS_OUTPUT"; then
-    pass 'clear remains unaliased before dependency detection runs'
-else
-    fail 'clear remains unaliased before dependency detection runs'
-fi
+assert_contains 'ls prefers eza when available' "alias ls='eza -l --no-quotes --group-directories-first --icons --sort ext --git'" "$ALIAS_OUTPUT"
+assert_contains 'clear uses styling when its dependencies are available' "alias clear='clear; figlet Clear! | lolcat'" "$ALIAS_OUTPUT"
 
 FALLBACK_ALIAS_OUTPUT="$TMP_DIR/fallback-aliases.out"
 HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
+    # Mark eza, figlet, and lolcat unavailable for fallback alias checks.
+    # Globals:
+    #   None
+    # Arguments:
+    #   Command options; the command name is in $2.
+    # Outputs:
+    #   None
+    # Returns:
+    #   0 for other commands; 1 for the unavailable commands.
     command() {
         [[ ${2:-} != eza && ${2:-} != figlet && ${2:-} != lolcat ]]
     }
@@ -488,11 +784,11 @@ HOME="$MOCK_HOME" PATH="$MOCK_BIN:$PATH" run_interactive_bash -c '
     source "$1" --quiet >/dev/null 2>&1
     alias ls clear
 ' bash "$LIBRARY" > "$FALLBACK_ALIAS_OUTPUT"
-assert_contains 'ls alias falls back to the system ls command' "alias ls='ls -lhX --group-directories-first --color=auto'" "$FALLBACK_ALIAS_OUTPUT"
+assert_contains 'ls falls back to GNU ls when eza is unavailable' "alias ls='ls -lhX --group-directories-first --color=auto'" "$FALLBACK_ALIAS_OUTPUT"
 if ! grep -q '^alias clear=' "$FALLBACK_ALIAS_OUTPUT"; then
-    pass 'clear remains the system command without styling dependencies'
+    pass 'clear remains the system command when its dependencies are unavailable'
 else
-    fail 'clear remains the system command without styling dependencies'
+    fail 'clear remains the system command when its dependencies are unavailable'
 fi
 
 CENTER_BOX_OUTPUT="$TMP_DIR/center-box.out"
