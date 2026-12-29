@@ -1,7 +1,15 @@
-# basheple
+<div align="center">
+
+<h1><img src="assets/basheple-banner.svg" alt="Bash-eple" width="600"></h1>
+
+<em>Bash helpers, timers, styling, aliases</em>
+
+</div>
 
 Comprehensive shell startup helper, providing styling, banners, package checks, aliases, and simple timing
 helpers for Bash that are sourced via your .bashrc. External packages are used and have smart defaults in their absence.
+
+The package exists for the convenience of the author but may suffice for others, too. Feel free to open an issue if problems arise.
 
 ## Installation/Update
 
@@ -9,7 +17,7 @@ The installer downloads the current release files into
 `~/.local/share/bash-styling` and adds a managed source block to `~/.bashrc`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lai-es/bash-styling/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/main/install.sh | bash
 ```
 
 The installer downloads:
@@ -26,7 +34,7 @@ source ~/.bashrc
 To remove the package and its managed `.bashrc` block:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lai-es/bash-styling/main/install.sh | bash -s -- uninstall
+curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/main/install.sh | bash -s -- uninstall
 ```
 
 The installer creates timestamped `.bashrc` backups before changing the file.
@@ -46,12 +54,12 @@ the unavailable packages.
 To skip the startup package checks, source the library with `-q` or
 `--quiet`:
 
-`source "$HOME/.local/share/bash-styling/functions.sh" --quiet`
+`source "$HOME/.local/share/basheple/functions.sh" --quiet`
 
 The fortune cow still displays in quiet mode. To skip it, source the library
 with `--no-cow`:
 
-`source "$HOME/.local/share/bash-styling/functions.sh" --no-cow`
+`source "$HOME/.local/share/basheple/functions.sh" --no-cow`
 
 ## Functions
 
@@ -69,11 +77,11 @@ When a Conda installation is detected, the library defines `conda` and `mamba`
 wrappers without loading their shell hooks at startup. The Conda hook loads on
 the first `conda` command, and the Mamba hook loads on the first `mamba`
 command. Standard installations under `~/miniforge3`, `~/miniconda3`, and
-`~/anaconda3` are detected automatically. Set `BASH_STYLING_CONDA_PREFIX`
+`~/anaconda3` are detected automatically. Set `BASHEPLE_CONDA_PREFIX`
 before sourcing the library to use a custom installation path.
 
 The installer removes standard `conda init` and Mamba initialization blocks
-from `.bashrc`, saving them under `~/.local/share/bash-styling/`. Uninstall
+from `.bashrc`, saving them under `~/.local/share/basheple/`. Uninstall
 restores those blocks so Conda and Mamba initialization returns to its
 pre-install behavior.
 
@@ -121,8 +129,8 @@ Alias   | Usage
 `c`     | Clears the terminal.
 `mv`    | Runs `mv` in verbose mode and prompts before overwriting.    
 `cp`    | Runs `cp` in verbose mode and prompts before overwriting.    
-`cdl`   | Changes to the specified directory and lists its contents.                                                  
-`gls`   | Runs `git status`
+`cdl`   | Changes to the specified directory and lists its contents.
+`gls`   | Runs `git status`.
 
 ## Testing
 
