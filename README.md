@@ -1,6 +1,6 @@
-# bash-styling
+# basheple
 
-Comprehensive shell startup styling, banners, package checks, aliases, and simple timing
+Comprehensive shell startup helper, providing styling, banners, package checks, aliases, and simple timing
 helpers for Bash that are sourced via your .bashrc. External packages are used and have smart defaults in their absence.
 
 ## Installation/Update
@@ -30,7 +30,9 @@ curl -fsSL https://raw.githubusercontent.com/Lai-es/bash-styling/main/install.sh
 ```
 
 The installer creates timestamped `.bashrc` backups before changing the file.
-It supports either `curl` or `wget` for downloads.
+It supports either `curl` or `wget` for downloads. Standard marker-delimited
+Conda and Mamba initialization blocks are saved and removed during install so
+their shell hooks can load on first use; uninstall restores the saved blocks.
 
 ## Dependencies/Downloads
 
@@ -60,6 +62,20 @@ missing packages when a supported package manager is available. When `fortune`,
 `cowsay`, and `lolcat` are installed, it prints a random fortune in a random
 cow's speech bubble with colored message text. Otherwise, it falls back to a
 plain `fortune` and `cowsay` pipeline, if present.
+
+### Lazy Conda and Mamba initialization
+
+When a Conda installation is detected, the library defines `conda` and `mamba`
+wrappers without loading their shell hooks at startup. The Conda hook loads on
+the first `conda` command, and the Mamba hook loads on the first `mamba`
+command. Standard installations under `~/miniforge3`, `~/miniconda3`, and
+`~/anaconda3` are detected automatically. Set `BASH_STYLING_CONDA_PREFIX`
+before sourcing the library to use a custom installation path.
+
+The installer removes standard `conda init` and Mamba initialization blocks
+from `.bashrc`, saving them under `~/.local/share/bash-styling/`. Uninstall
+restores those blocks so Conda and Mamba initialization returns to its
+pre-install behavior.
 
 ### Command-not-found
 
@@ -118,6 +134,6 @@ bash tests/test.sh
 
 The tests use a temporary home directory and mocked download/dependency
 commands. They cover installer installation, update, and uninstall behavior;
-package detection; boxed and fallback banners; text helpers; aliases; and all
-timer formatting branches. No real `.bashrc` or installed package files are
-changed.
+lazy Conda/Mamba initialization; package detection; boxed and fallback
+banners; text helpers; aliases; and all timer formatting branches. No real
+`.bashrc` or installed package files are changed.

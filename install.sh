@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
 #
-# install.sh — installer/uninstaller for Lai-es/bash-styling
+# install.sh — installer/uninstaller for Lai-es/basheple
 #
-# Install:   curl -fsSL https://raw.githubusercontent.com/Lai-es/bash-styling/main/install.sh | bash
-# Uninstall: curl -fsSL https://raw.githubusercontent.com/Lai-es/bash-styling/install.sh | bash -s -- uninstall
+# Install:   curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/main/install.sh | bash
+# Uninstall: curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/install.sh | bash -s -- uninstall
 
 set -euo pipefail
 
-REPO="Lai-es/bash-styling"
-INSTALL_DIR="$HOME/.local/share/bash-styling"
+REPO="Lai-es/basheple"
+INSTALL_DIR="$HOME/.local/share/basheple"
+LEGACY_INSTALL_DIR="$HOME/.local/share/bash-styling"
 FUNCS_FILE="$INSTALL_DIR/functions.sh"
 BOX_FILE="$INSTALL_DIR/success-box"
 BASHRC="$HOME/.bashrc"
 
 BACKUP_MSG="Making backup of $BASHRC"
 
-MARKER_START="# >>> bash-styling >>>"
-MARKER_END="# <<< bash-styling <<<"
+MARKER_START="# >>> basheple >>>"
+MARKER_END="# <<< basheple <<<"
+LEGACY_MARKER_START="# >>> bash-styling >>>"
+LEGACY_MARKER_END="# <<< bash-styling <<<"
+CONDA_MARKER_START="# >>> conda initialize >>>"
+CONDA_MARKER_END="# <<< conda initialize <<<"
+MAMBA_MARKER_START="# >>> mamba initialize >>>"
+MAMBA_MARKER_END="# <<< mamba initialize <<<"
+CONDA_BACKUP="$INSTALL_DIR/conda-init.bashrc"
+MAMBA_BACKUP="$INSTALL_DIR/mamba-init.bashrc"
 
 err() {
   echo "Error: $*" >&2
@@ -38,10 +47,119 @@ get_latest_version() {
     echo "$version"
 }
 
-remove_block() {
-  if grep -qF "$MARKER_START" "$BASHRC" 2>/dev/null; then
+remove_block_range() {
+  local start=$1 end=$2
+  if grep -qF "$start" "$BASHRC" 2>/dev/null; then
     # NOTE: macOS/BSD sed wants `-i ''`, GNU sed wants `-i`.
-    sed -i.bak "/$MARKER_START/,/$MARKER_END/d" "$BASHRC"
+    sed -i.bak "/$start/,/$end/d" "$BASHRC"
+  fi
+}
+
+remove_block() {
+  remove_block_range "$MARKER_START" "$MARKER_END"
+  remove_block_range "$LEGACY_MARKER_START" "$LEGACY_MARKER_END"
+}
+
+migrate_legacy_install_dir() {
+  if [[ -L "$LEGACY_INSTALL_DIR" && "$(readlink "$LEGACY_INSTALL_DIR")" == "$INSTALL_DIR" ]]; then
+    return 0
+  fi
+  if [[ -e "$LEGACY_INSTALL_DIR" ]]; then
+    [[ ! -e "$INSTALL_DIR" ]] || err "Both $LEGACY_INSTALL_DIR and $INSTALL_DIR exist; refusing to merge them."
+    mv "$LEGACY_INSTALL_DIR" "$INSTALL_DIR"
+    ln -s "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
+  fi
+}
+
+manage_init_block() {
+  local start=$1 end=$2 backup=$3 save_block=${4:-true}
+  local tmp backup_tmp=""
+
+  [[ -f "$BASHRC" ]] || return 0
+  if ! grep -Fqx "$start" "$BASHRC"; then
+    grep -Fqx "$end" "$BASHRC" && err "Found an unmatched $end marker in $BASHRC."
+    return 0
+  fi
+  grep -Fqx "$end" "$BASHRC" || err "Found an unmatched $start marker in $BASHRC."
+
+  tmp="$(mktemp "${BASHRC}.tmp.XXXXXX")"
+  cp -p "$BASHRC" "$tmp"
+  if [[ "$save_block" == true ]]; then
+    backup_tmp="$(mktemp "$INSTALL_DIR/.init-backup.XXXXXX")"
+  fi
+
+  if ! awk -v start="$start" -v end="$end" -v save="$([[ -n "$backup_tmp" ]] && echo true || echo false)" -v backup="$backup_tmp" '
+    $0 == start {
+      if (inside) invalid = 1
+      inside = 1
+      if (save == "true") print >> backup
+      next
+    }
+    inside {
+      if (save == "true") print >> backup
+      if ($0 == end) inside = 0
+      next
+    }
+    $0 == end { invalid = 1; next }
+    { print }
+    END { if (inside || invalid) exit 1 }
+  ' "$BASHRC" > "$tmp"; then
+    rm -f "$tmp" "$backup_tmp"
+    err "Could not safely process the $start block in $BASHRC."
+  fi
+
+  if [[ -n "$backup_tmp" ]]; then
+    if [[ -s "$backup_tmp" ]]; then
+      mv "$backup_tmp" "$backup"
+    else
+      rm -f "$backup_tmp"
+    fi
+  fi
+  mv "$tmp" "$BASHRC"
+}
+
+restore_init_block() {
+  local start=$1 end=$2 backup=$3 tmp
+
+  [[ -f "$backup" ]] || return 0
+  manage_init_block "$start" "$end" "$backup" false
+  tmp="$(mktemp "${BASHRC}.tmp.XXXXXX")"
+  cp -p "$BASHRC" "$tmp"
+  if ! awk -v backup="$backup" -v marker="$MARKER_START" '
+    function restore_block(    line) {
+      while ((getline line < backup) > 0) print line
+      close(backup)
+      print ""
+      inserted = 1
+    }
+    !inserted && $0 == marker { restore_block() }
+    { print }
+    END { if (!inserted) restore_block() }
+  ' "$BASHRC" > "$tmp"; then
+    rm -f "$tmp"
+    err "Could not restore the saved $start block to $BASHRC."
+  fi
+  mv "$tmp" "$BASHRC"
+}
+
+save_conda_prefix() {
+  local executable prefix
+
+  if [[ -f "$MAMBA_BACKUP" ]]; then
+    executable="$(sed -nE "s/.*MAMBA_EXE=['\"]([^'\"]+)['\"].*/\1/p" "$MAMBA_BACKUP" | head -n1)"
+  fi
+  if [[ -z "${executable:-}" && -f "$CONDA_BACKUP" ]]; then
+    executable="$(sed -nE "s/.*['\"]([^'\"]+\/bin\/conda)['\"].*/\1/p" "$CONDA_BACKUP" | head -n1)"
+  fi
+
+  case "${executable:-}" in
+    */bin/mamba) prefix=${executable%/bin/mamba} ;;
+    */bin/conda) prefix=${executable%/bin/conda} ;;
+    *) return 0 ;;
+  esac
+
+  if [[ -f "$prefix/etc/profile.d/conda.sh" ]]; then
+    printf '%s\n' "$prefix" > "$INSTALL_DIR/conda-prefix"
   fi
 }
 
@@ -52,6 +170,7 @@ do_install() {
   funcs_url="${repo_raw}/lib/functions.sh"
   box_url="${repo_raw}/lib/success-box"
 
+  migrate_legacy_install_dir
   mkdir -p "$INSTALL_DIR"
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL "$funcs_url" -o "$FUNCS_FILE"
@@ -69,6 +188,9 @@ do_install() {
     touch "$BASHRC" #make bashrc if not yet existing
   fi
   remove_block
+  manage_init_block "$CONDA_MARKER_START" "$CONDA_MARKER_END" "$CONDA_BACKUP"
+  manage_init_block "$MAMBA_MARKER_START" "$MAMBA_MARKER_END" "$MAMBA_BACKUP"
+  save_conda_prefix
 
   {
     echo ""
@@ -80,12 +202,17 @@ do_install() {
     echo "$MARKER_END"
   } >> "$BASHRC"
 
+  if [[ -L "$LEGACY_INSTALL_DIR" && "$(readlink "$LEGACY_INSTALL_DIR")" == "$INSTALL_DIR" ]]; then
+    rm "$LEGACY_INSTALL_DIR"
+  fi
   echo "Installed $version. Source $BASHRC for changes to take effect"
 }
 
 do_uninstall() {
   echo "$BACKUP_MSG"
   cp "$BASHRC" "$BASHRC.bak.$(date +%s)"
+  restore_init_block "$CONDA_MARKER_START" "$CONDA_MARKER_END" "$CONDA_BACKUP"
+  restore_init_block "$MAMBA_MARKER_START" "$MAMBA_MARKER_END" "$MAMBA_BACKUP"
   remove_block
   rm -rf "$INSTALL_DIR"
   echo "Uninstalled. Restart your shell to fully clear it."

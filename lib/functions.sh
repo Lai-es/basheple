@@ -11,9 +11,9 @@ RESET_COLOR='\033[0m'
 SCRIPTNAME=$(basename "$0")
 
 # =========================== Update packages ======================================
-BASH_STYLING_REPO="${BASH_STYLING_REPO:-Lai-es/bash-styling}"
-BASH_STYLING_INSTALL_DIR="${BASH_STYLING_INSTALL_DIR:-$HOME/.local/share/bash-styling}"
-BASH_STYLING_STARTUP_COUNT_FILE="$BASH_STYLING_INSTALL_DIR/startup-count"
+BASHEPLE_REPO="${BASHEPLE_REPO:-Lai-es/basheple}"
+BASHEPLE_INSTALL_DIR="${BASHEPLE_INSTALL_DIR:-$HOME/.local/share/basheple}"
+BASHEPLE_STARTUP_COUNT_FILE="$BASHEPLE_INSTALL_DIR/startup-count"
 
 has_source_option() {
     local option argument
@@ -130,11 +130,11 @@ startup_package_check() {
         return 0
     fi
 
-    mkdir -p "$BASH_STYLING_INSTALL_DIR" 2>/dev/null || return 0
-    startup_count="$(cat "$BASH_STYLING_STARTUP_COUNT_FILE" 2>/dev/null || printf '0')"
+    mkdir -p "$BASHEPLE_INSTALL_DIR" 2>/dev/null || return 0
+    startup_count="$(cat "$BASHEPLE_STARTUP_COUNT_FILE" 2>/dev/null || printf '0')"
     [[ "$startup_count" =~ ^[0-9]+$ ]] || startup_count=0
     startup_count=$((startup_count + 1))
-    printf '%s\n' "$startup_count" > "$BASH_STYLING_STARTUP_COUNT_FILE" || return 0
+    printf '%s\n' "$startup_count" > "$BASHEPLE_STARTUP_COUNT_FILE" || return 0
 
     (( startup_count % 10 == 0 )) || return 0
     install_missing_packages
@@ -207,7 +207,7 @@ banner_mid() {
 }
 
 boxes_design() {
-    boxes -a hcvcjc -f "$BASH_STYLING_INSTALL_DIR/success-box" "$@"
+    boxes -a hcvcjc -f "$BASHEPLE_INSTALL_DIR/success-box" "$@"
 }
 
 center_text() {
@@ -346,10 +346,90 @@ fortune_cow_colored() {
   done
 }
 
+find_conda_prefix() {
+    local candidate
+
+    if [[ -n "${BASHEPLE_CONDA_PREFIX:-}" && -f "$BASHEPLE_CONDA_PREFIX/etc/profile.d/conda.sh" ]]; then
+        printf '%s\n' "$BASHEPLE_CONDA_PREFIX"
+        return 0
+    fi
+
+    if [[ -n "${CONDA_EXE:-}" ]]; then
+        candidate=${CONDA_EXE%/bin/conda}
+        candidate=${candidate%/condabin/conda}
+        if [[ -f "$candidate/etc/profile.d/conda.sh" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+
+    if [[ -f "$BASHEPLE_INSTALL_DIR/conda-prefix" ]]; then
+        candidate="$(<"$BASHEPLE_INSTALL_DIR/conda-prefix")"
+        if [[ -f "$candidate/etc/profile.d/conda.sh" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+
+    for candidate in "$HOME/miniforge3" "$HOME/miniconda3" "$HOME/anaconda3"; do
+        if [[ -f "$candidate/etc/profile.d/conda.sh" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+load_conda_hook() {
+    [[ ${__BASHEPLE_CONDA_LOADED:-false} == true ]] && return 0
+    source "$BASHEPLE_CONDA_PREFIX/etc/profile.d/conda.sh" || return 1
+    __BASHEPLE_CONDA_LOADED=true
+}
+
+load_mamba_hook() {
+    [[ ${__BASHEPLE_MAMBA_LOADED:-false} == true ]] && return 0
+    load_conda_hook || return 1
+
+    MAMBA_EXE="${MAMBA_EXE:-$BASHEPLE_CONDA_PREFIX/bin/mamba}"
+    MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$BASHEPLE_CONDA_PREFIX}"
+    if [[ ! -x "$MAMBA_EXE" ]]; then
+        printf 'basheple: mamba executable not found at %s\n' "$MAMBA_EXE" >&2
+        return 127
+    fi
+
+    local mamba_setup
+    mamba_setup="$("$MAMBA_EXE" shell hook --shell bash --root-prefix "$MAMBA_ROOT_PREFIX")" || return 1
+    eval "$mamba_setup" || return 1
+    __BASHEPLE_MAMBA_LOADED=true
+}
+
+setup_lazy_conda_loading() {
+    local prefix
+
+    if declare -F conda >/dev/null || declare -F mamba >/dev/null; then
+        return 0
+    fi
+
+    prefix="$(find_conda_prefix)" || return 0
+    BASHEPLE_CONDA_PREFIX=$prefix
+
+    conda() {
+        load_conda_hook || return
+        conda "$@"
+    }
+
+    mamba() {
+        load_mamba_hook || return
+        mamba "$@"
+    }
+}
+
 # ========================= Shell startup ==========================
 # ------------- enable hashing
 set -h
 
+setup_lazy_conda_loading
 search_installed_packages
 startup_package_check "$@"
 
