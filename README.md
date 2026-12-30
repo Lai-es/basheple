@@ -2,7 +2,7 @@
 
 <h1><img src="assets/basheple-banner.svg" alt="Bash-eple" width="600"></h1>
 
-<em>Bash helpers, timers, styling, aliases</em>
+<em><b>Bash</b> h<b>elpe</b>rs, timers, styling, aliases</em>
 
 </div>
 
@@ -14,7 +14,7 @@ The package exists for the convenience of the author but may suffice for others,
 ## Installation/Update
 
 The installer downloads the current release files into
-`~/.local/share/bash-styling` and adds a managed source block to `~/.bashrc`:
+`~/.local/share/basheple` and adds a managed source block to `~/.bashrc`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Lai-es/basheple/main/install.sh | bash
